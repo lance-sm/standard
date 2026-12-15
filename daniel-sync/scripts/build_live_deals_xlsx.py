@@ -10,9 +10,10 @@ Usage:
 
 deals.json is a list of objects:
     {"dealname":..., "stage":..., "location":..., "revenue":..., "ebitda":...,
-     "description":..., "deal_source":...}
-revenue/ebitda may be null. Valuation Proposed and Multiple are always left
-blank - HubSpot has no such fields.
+     "valuation":..., "multiple":..., "description":..., "deal_source":...}
+revenue/ebitda/valuation/multiple may be null or absent. valuation and multiple
+come verbatim from HubSpot deal fields valuation_proposed_usd and multiple_num;
+when HubSpot is blank the cell stays blank. Never compute or infer them.
 
 Requires openpyxl (pip install openpyxl).
 """
@@ -37,8 +38,8 @@ HEADERS = [
 
 STAGE_ORDER = [
     "Initial Meeting", "NDA Sent", "NDA Signed", "Management Meeting",
-    "IOI", "LOI", "Due Diligence",
-]
+    "IOI", "Due Diligence", "LOI",
+]  # Lance's order (2026-12-10): diligence runs between IOI and LOI.
 
 # Verified against "Live Deals Aug 19.xlsx" - used only for the no-template fallback.
 COL_WIDTHS = {
@@ -102,10 +103,10 @@ def build(deals, out_path, tab_date, tpl_path):
             d.get("dealname"),
             d.get("stage"),
             d.get("location"),
-            d.get("revenue"),
-            d.get("ebitda"),
-            None,               # Valuation Proposed - never inferred
-            None,               # Multiple - never inferred
+            num(d.get("revenue")),
+            num(d.get("ebitda")),
+            num(d.get("valuation")),  # HubSpot valuation_proposed_usd, never inferred
+            num(d.get("multiple")),   # HubSpot multiple_num, never inferred
             d.get("description"),
             d.get("deal_source"),
         ]
@@ -125,6 +126,16 @@ def build(deals, out_path, tab_date, tpl_path):
     ws.title = "Badlands_Live_Deals_%s_" % tab_date
     wb.save(out_path)
     return out_path, used_fallback
+
+
+def num(v):
+    """HubSpot returns numbers as strings; blank stays blank."""
+    if v is None or v == "":
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
 
 
 def main():
