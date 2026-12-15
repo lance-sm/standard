@@ -16,7 +16,7 @@ STEP 1 - Deals. search_crm_objects DEAL, limit 200, filter pipeline EQ 917378060
 
 STEP 2 - Contacts. For each deal, search CONTACT associatedWith that deal; properties email, firstname, lastname. Match key per contact: the email domain, unless it is a personal-mail domain (gmail, yahoo, outlook, hotmail, aol, icloud, me, comcast, verizon, optonline, msn, live), in which case the full address. Skip contacts with no email. Skip badlandssecurity.com.
 
-STEP 3 - Outlook. For each match key, outlook_email_search with query = the key, afterDateTime = 3 days ago (on the FIRST run ever, i.e. if no engagement on any of these deals contains the text "deal email backfill", use 45 days ago), limit 25, paging with nextOffset until done. Keep a message only if ALL hold:
+STEP 3 - Outlook. For each match key, outlook_email_search with query = the key, afterDateTime = 3 days ago (Sept 1 to Dec 15 2026 was backfilled by hand on 12/15, so no longer first-run window is needed), limit 25, paging with nextOffset until done. Keep a message only if ALL hold:
   - not a draft;
   - the match key is the sender's address/domain, OR the sender is @badlandssecurity.com and the match key is among its To/Cc recipients (check with read_resource when the summary does not show recipients);
   - it is not a Badlands-internal email (prep briefs, "Meeting Prep", "Inbox filing", forwards among Badlands people only).
@@ -25,7 +25,7 @@ If one message matches several deals, log it on each.
 STEP 4 - Dedupe. For each kept message, search EMAIL associatedWith that deal with hs_timestamp BETWEEN sentDateTime minus 3 minutes and plus 3 minutes; properties hs_email_subject, hs_timestamp. If any result's subject matches (ignoring Re:/RE:/Fwd:/FW: prefixes and case), it is already logged: skip it.
 
 STEP 5 - Log. manage_crm_objects createRequest, confirmationStatus CONFIRMED (pre-approved by Lance for this job only), up to 10 objects per call:
-  objectType emails; properties: hs_timestamp = sentDateTime; hs_email_direction = EMAIL if sender is @badlandssecurity.com else INCOMING_EMAIL; hs_email_status = SENT; hs_email_subject = subject; hs_email_text = "From <sender name> <sender address>. " + the message body as plain text, cut at 3000 characters, + "\n\nLogged from Outlook by the deal email backfill. Outlook message id: <internetMessageId>".
+  objectType emails; properties: hs_timestamp = sentDateTime; hs_email_direction = EMAIL if sender is @badlandssecurity.com else INCOMING_EMAIL; hs_email_status = SENT; hs_email_subject = subject; hs_email_text = the message body as plain text, cut at 3000 characters, and nothing else (no "From ..." prefix, no backfill note, no message id: Lance wants these to read like any logged email); hs_email_headers = a JSON string {"from":{"email","firstName","lastName"},"to":[...],"cc":[...],"bcc":[]} built from the real sender and To/Cc recipients (read_resource the message to get them; split display names into first and last). hs_email_headers is REQUIRED: without it HubSpot shows the sender and recipient as "Unknown Contact". Never set hs_email_from_email or hs_email_to_email directly; they are read-only and HubSpot fills them from the headers.
   associations: the DEAL, and every contact on that deal whose match key matched.
 Cap: 60 new engagements per run. If more are pending, stop at 60 and say so.
 
